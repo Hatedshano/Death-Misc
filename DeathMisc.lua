@@ -2,7 +2,7 @@
 -- DEATH MISC V9 - UNIVERSAL HUB
 -- LocalScript for Roblox Studio
 
-local EMBLEM_ID = 103862902063964
+local EMBLEM_ID = 130400620122333
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
