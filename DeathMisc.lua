@@ -101,10 +101,13 @@ local function button(parent,text,callback)
         Text = text,
         AutoButtonColor = true
     })
+
     corner(b,7)
+
     if callback then
         connect(b.Activated,callback)
     end
+
     return b
 end
 
@@ -118,6 +121,7 @@ local function textBox(parent,text)
         Text = text,
         ClearTextOnFocus = false
     })
+
     corner(b,7)
     return b
 end
@@ -136,6 +140,7 @@ local function card(parent,height)
         BorderSizePixel = 0,
         LayoutOrder = #parent:GetChildren()
     })
+
     corner(f,9)
     return f
 end
@@ -261,9 +266,85 @@ local function hideHub()
 end
 
 connect(minimize.Activated,hideHub)
-connect(launcher.Activated,hideHub)
 
--- DRAGGING
+-- NEW DRAGGABLE DEATH LAUNCHER
+
+local launcherInput
+local launcherStart
+local launcherPosition
+local launcherMoved = false
+
+connect(launcher.InputBegan,function(input)
+    if launcherInput then return end
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+        or input.UserInputType == Enum.UserInputType.Touch then
+
+        launcherInput = input
+        launcherStart = input.Position
+        launcherPosition = launcher.Position
+        launcherMoved = false
+    end
+end)
+
+connect(UIS.InputChanged,function(input)
+    if not launcherInput then return end
+
+    local mouseDrag =
+        launcherInput.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseMovement
+
+    if not mouseDrag and input ~= launcherInput then
+        return
+    end
+
+    local delta = input.Position - launcherStart
+
+    if delta.Magnitude > 5 then
+        launcherMoved = true
+    end
+
+    if not launcherMoved then return end
+
+    local screen = gui.AbsoluteSize
+    local size = launcher.AbsoluteSize
+
+    local x = launcherPosition.X.Scale * screen.X
+        + launcherPosition.X.Offset + delta.X
+
+    local y = launcherPosition.Y.Scale * screen.Y
+        + launcherPosition.Y.Offset + delta.Y
+
+    launcher.Position = UDim2.fromOffset(
+        math.clamp(x,0,math.max(0,screen.X-size.X)),
+        math.clamp(y,0,math.max(0,screen.Y-size.Y))
+    )
+end)
+
+connect(UIS.InputEnded,function(input)
+    if not launcherInput then return end
+
+    local mouseRelease =
+        launcherInput.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseButton1
+
+    if not mouseRelease and input ~= launcherInput then
+        return
+    end
+
+    launcherInput = nil
+
+    if not launcherMoved and launcher.Visible then
+        hideHub()
+    end
+end)
+
+connect(UIS.WindowFocusReleased,function()
+    launcherInput = nil
+    launcherMoved = false
+end)
+
+-- MAIN GUI DRAGGING
 
 local dragging = false
 local dragStart
@@ -272,6 +353,7 @@ local startPosition
 connect(header.InputBegan,function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1
         or input.UserInputType == Enum.UserInputType.Touch then
+
         dragging = true
         dragStart = input.Position
         startPosition = main.Position
@@ -280,9 +362,12 @@ end)
 
 connect(UIS.InputChanged,function(input)
     if not dragging then return end
+
     if input.UserInputType == Enum.UserInputType.MouseMovement
         or input.UserInputType == Enum.UserInputType.Touch then
+
         local delta = input.Position-dragStart
+
         main.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset+delta.X,
@@ -306,6 +391,7 @@ notification.Size = UDim2.new(1,-24,0,30)
 notification.Position = UDim2.new(0,12,1,-91)
 notification.BackgroundTransparency = 0
 notification.BackgroundColor3 = DARK
+
 corner(notification,6)
 
 local function notify(message,color)
@@ -331,6 +417,7 @@ new("UIGridLayout",tabBar,{
 
 local pages = {}
 local tabs = {}
+
 local tabNames = {
     "Home","Fly","ESP","Checkpoints","Players","Settings"
 }
@@ -422,12 +509,14 @@ local function noclip(p)
         if collisions[p] == nil then
             collisions[p] = p.CanCollide
         end
+
         p.CanCollide = false
     end
 end
 
 local function bindFlight(part,hum,vehicle)
     clearFlight()
+
     root = part
     lockedHeading = flat(root.CFrame.LookVector)
     attachment = new("Attachment",root,{})
@@ -554,6 +643,7 @@ connect(RS.PreSimulation,function()
             hold.Enabled = true
             holding = true
         end
+
         flyStatus.Text = vehicle and "CAR HOVERING" or "PLAYER HOVERING"
     end
 end)
@@ -564,6 +654,7 @@ local espObjects = {}
 
 local function removeESP(p)
     local d = espObjects[p]
+
     if d then
         d.highlight:Destroy()
         d.billboard:Destroy()
@@ -579,10 +670,12 @@ end
 
 local function createESP(p)
     removeESP(p)
+
     if p == LP then return end
 
     local ch,hum,r = character(p)
     local head = ch and ch:FindFirstChild("Head")
+
     if not hum or not r or not head then return end
 
     local highlight = new("Highlight",ch,{
@@ -645,6 +738,7 @@ local function updateESP()
 
         if not d or d.character ~= p.Character
             or not d.root.Parent or not d.billboard.Parent then
+
             createESP(p)
             d = espObjects[p]
         end
@@ -653,6 +747,7 @@ local function updateESP()
 
         local alive = d.humanoid.Health > 0
         d.highlight.Enabled = espSettings.PlayerESP and alive
+
         local lines = {}
 
         if espSettings.DisplayName then
@@ -712,16 +807,20 @@ local function toggleFeature(key)
     if key == "Fly" and not state.Fly then
         clearFlight()
         flyStatus.Text = "FLIGHT STANDBY"
+
     elseif key == "ESP" and not state.ESP then
         clearESP()
+
     elseif key == "Camera" then
         applyCamera()
+
     elseif key == "AFK" then
         idleStart = time()
         afkResult = "ARMED"
     end
 
     refreshToggles()
+
     notify(key..(state[key] and " enabled" or " disabled"),
         state[key] and GREEN or RED)
 end
@@ -730,8 +829,10 @@ local function featureButton(parent,key,name)
     local b = button(parent,name,function()
         toggleFeature(key)
     end)
+
     table.insert(toggleButtons[key],{button = b,name = name})
     paintToggle(b,name,state[key])
+
     return b
 end
 
@@ -742,6 +843,7 @@ local home = pages.Home
 label(home,"S Y S T E M  O V E R V I E W",18,RED)
 
 local afkCard = card(home,125)
+
 local afkTitle = label(afkCard,"D E A T H - A F K  T I M E R",16,RED)
 afkTitle.Position = UDim2.fromOffset(0,4)
 
@@ -802,6 +904,7 @@ local function isMoving()
         for key in pairs(movementKeys) do
             if down(key) then return true end
         end
+
         if state.Fly and down(Enum.KeyCode.LeftControl) then
             return true
         end
@@ -915,6 +1018,7 @@ local espOptions = {
 for _,option in ipairs(espOptions) do
     local key,name = option[1],option[2]
     local b = button(espPage,name)
+
     paintToggle(b,name,espSettings[key])
 
     connect(b.Activated,function()
@@ -941,10 +1045,13 @@ local function teleportTo(cf)
     end
 
     clearFlight()
+
     r.AssemblyLinearVelocity = Vector3.zero
     r.AssemblyAngularVelocity = Vector3.zero
+
     ch:PivotTo(cf)
     idleStart = time()
+
     return true
 end
 
@@ -958,6 +1065,7 @@ local cpCount = label(cpPage,"0/10 LOCATIONS SAVED",13,GRAY)
 
 local function updateCheckpointCount()
     local count = 0
+
     for _ in pairs(checkpoints) do
         count += 1
     end
@@ -1009,6 +1117,7 @@ for i = 1,10 do
 
         savedMark.Text = "SAVED"
         savedMark.TextColor3 = GREEN
+
         updateCheckpointCount()
         notify("Saved: "..nameBox.Text,GREEN)
     end)
@@ -1026,9 +1135,11 @@ for i = 1,10 do
 
         if teleportTo(data.CFrame) then
             local cam = workspace.CurrentCamera
+
             if cam and data.Camera then
                 cam.CFrame = data.Camera
             end
+
             notify("Teleported: "..nameBox.Text,GREEN)
         end
     end)
@@ -1038,8 +1149,10 @@ for i = 1,10 do
 
     local delete = button(actions,"D E L",function()
         checkpoints[i] = nil
+
         savedMark.Text = "EMPTY"
         savedMark.TextColor3 = GRAY
+
         updateCheckpointCount()
         notify("Deleted: "..nameBox.Text,RED)
     end)
@@ -1050,13 +1163,14 @@ end
 
 button(cpPage,"RELOAD CHARACTER",function()
     local _,hum,r = character(LP)
+
     clearFlight()
 
     notify(hum and r and "Character reference refreshed" or "Character unavailable",
         hum and r and GREEN or RED)
 end)
 
--- PLAYER TELEPORT TAB
+-- PLAYERS TAB
 
 local playerPage = pages.Players
 
@@ -1148,6 +1262,7 @@ local function updatePlayerList()
 
     for i,p in ipairs(Players:GetPlayers()) do
         if p == LP then continue end
+
         count += 1
 
         local row = playerRows[p]
@@ -1182,11 +1297,13 @@ local function updatePlayerList()
         end
 
         local _,hum,r = character(p)
+
         local distance = myRoot and r
             and math.floor((myRoot.Position-r.Position).Magnitude)
             or nil
 
         row.button.LayoutOrder = i
+
         row.button.Visible = string.find(
             string.lower(p.Name.." "..p.DisplayName),
             query,1,true
@@ -1220,6 +1337,7 @@ local function updatePlayerList()
 
         if spectating and hum and hum.Health > 0 then
             local cam = workspace.CurrentCamera
+
             if cam then
                 cam.CameraSubject = hum
             end
@@ -1227,6 +1345,7 @@ local function updatePlayerList()
     else
         stopSpectate()
         selectedPlayer = nil
+
         avatar.Image = ""
         targetName.Text = "SELECT A PLAYER"
         targetUser.Text = ""
@@ -1297,6 +1416,7 @@ spectateButton = button(playerPage,"S P E C T A T E",function()
     cam.CameraType = Enum.CameraType.Custom
     cam.CameraSubject = hum
     spectateButton.Text = "S T O P  V I E W"
+
     notify("Spectating "..selectedPlayer.DisplayName,GREEN)
 end)
 
@@ -1370,6 +1490,7 @@ connect(UIS.InputBegan,function(input,processed)
         if movementKeys[key]
             or key == Enum.KeyCode.RightShift
             or key == Enum.KeyCode.LeftControl then
+
             notify("Choose a non-movement key",RED)
             return
         end
@@ -1377,6 +1498,7 @@ connect(UIS.InputBegan,function(input,processed)
         menuKey = key
         changingBind = false
         bindButton.Text = "MENU KEYBIND: "..key.Name
+
         notify("Menu keybind updated",GREEN)
         return
     end
@@ -1416,6 +1538,7 @@ connect(RS.Heartbeat,function(dt)
 
     if elapsed >= 0.2 then
         elapsed = 0
+
         updateESP()
         updatePlayerList()
         resize()
@@ -1430,6 +1553,7 @@ unload.Position = UDim2.new(0,12,1,-55)
 unload.Size = UDim2.new(1,-24,0,32)
 unload.BackgroundColor3 = C(175,22,35)
 unload.TextColor3 = WHITE
+
 border(unload,RED,1)
 
 local footer = label(main,"D E A T H  S C R I P T S | V9.0",10,GRAY)
